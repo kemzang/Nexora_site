@@ -1,3 +1,5 @@
+import { demandeEnCours, estPolitesse, instructionOnly, sansAccents } from './demandeEnCours'
+
 export type ModelId = 'deepseek-chat' | 'gemini-flash' | 'gemini-pro' | 'claude-haiku' | 'claude-sonnet' | 'claude-opus' | 'glm-flash' | 'glm' | 'minimax-flash' | 'gpt-oss' | 'codestral' | 'gemini-hydrogen' | 'gemini-neon' | 'gemini-carbon' | 'claude-fable'
 
 export type PlanId = 'free' | 'starter' | 'pro' | 'business' | 'enterprise'
@@ -45,9 +47,10 @@ export interface AIModel {
   creditMultiplier: number
   /**
    * Tarif majore des longues demandes : au-dela de `auDela` jetons d'entree
-   * (cache compris), TOUTE la requete coute `facteur` fois plus cher.
+   * (cache compris), TOUTE la requete coute `facteur` fois plus cher. La
+   * sortie suit le meme facteur, sauf si `facteurSortie` en donne un autre.
    */
-  tarifLong?: { auDela: number; facteur: number }
+  tarifLong?: { auDela: number; facteur: number; facteurSortie?: number }
 }
 
 export interface Plan {
@@ -79,7 +82,6 @@ interface ComplexMessage {
   role?: string
 }
 
-const GREETING_PATTERNS = /^(salut|bonjour|bonsoir|coucou|hello|hi|hey|merci|oui|non|ok|okay|d'accord|super|parfait)\b/i
 const CODE_PATTERNS = /```|\b(function|class|import\s|export\s|const\s+\w+\s*=\s*\(|=>|interface\s|type\s|async\s|await\s|Promise|new\s+\w+\(|\.map\(|\.filter\(|\.reduce\()/
 /**
  * Verbes de conception : refonte, architecture, migration, conception de
@@ -181,6 +183,11 @@ export const MODELS: Record<ModelId, AIModel> = {
     sortOrder: 3,
     supportsVision: true,
     creditMultiplier: 12,
+    // Page des prix de Google, lue le 2 janvier 2027 : 2 $ / 12 $ (cache
+    // 0,20 $) jusqu'a 200 000 jetons de demande, 4 $ / 18 $ (cache 0,40 $)
+    // au-dela. Sans cette ligne, une longue demande nous coutait 0,92 $ par
+    // million de credits, pour un plafond de 0,60 $.
+    tarifLong: { auDela: 200_000, facteur: 2, facteurSortie: 1.5 },
   },
   'claude-haiku': {
     id: 'claude-haiku',
@@ -627,9 +634,14 @@ export function getModelsForPlan(planId: PlanId): ModelId[] {
  * Majoration des longues demandes (1 en dehors). `inputTokens` est la taille
  * TOTALE de la demande, cache compris : c'est ainsi que le fournisseur juge.
  */
-export function facteurLong(modelId: string, inputTokens: number): number {
+export function facteurLong(
+  modelId: string,
+  inputTokens: number,
+  sens: 'entree' | 'sortie' = 'entree',
+): number {
   const long = MODELS[modelId as ModelId]?.tarifLong
-  return long && inputTokens > long.auDela ? long.facteur : 1
+  if (!long || !(inputTokens > long.auDela)) return 1
+  return sens === 'sortie' ? (long.facteurSortie ?? long.facteur) : long.facteur
 }
 
 /** Multiplicateur de crédit d'un modèle (défaut 1x si inconnu). */
@@ -639,7 +651,7 @@ export function getCreditMultiplier(modelId: string): number {
 
 /**
  * Part du prix d'entrée encore facturée quand le fournisseur a servi les
- * jetons depuis son cache, par fournisseur. Ce sont leurs tarifs réels.
+ * jetons depuis son cache, par modèle. Ce sont leurs tarifs réels.
  *
  * DeepSeek est à 0,02 et non 0,1. Releve sur leur grille le 28 novembre
  * 2026 : l'entree cache touche coute 0,003 $/M en heures creuses contre
@@ -654,19 +666,30 @@ export function getCreditMultiplier(modelId: string): number {
  * SORTIE en plus, eux au plein tarif. Le cout passe d'environ 0,22 a
  * 0,28 $/Mcr sur ce chemin — loin sous le plafond de 0,600.
  *
- * Un fournisseur inconnu reste à 1 : on ne rend jamais une remise qu'on n'a
- * pas obtenue.
+ * Le tarif depend du MODELE, pas du fournisseur : Sonnet et Opus relisent a
+ * 5 %, Haiku a 10 %. Une seule valeur par fournisseur decomptait deux fois
+ * trop de credits sur la relecture de Sonnet et d'Opus, et cinq fois trop sur
+ * Gemini 4. Pages des prix d'Anthropic et de Google lues le 2 janvier 2027.
+ *
+ * Un modele absent d'ici reste à 1 : on ne rend jamais une remise qu'on n'a
+ * pas obtenue. C'est le cas d'OpenRouter, ou elle change selon l'hebergeur.
  */
-const CACHE_READ_DISCOUNT: Record<string, number> = {
-  Anthropic: 0.1,
-  DeepSeek: 0.02,
-  Google: 0.25,
+const CACHE_READ_DISCOUNT: Partial<Record<ModelId, number>> = {
+  'deepseek-chat': 0.02,
+  'claude-haiku': 0.1,
+  'claude-sonnet': 0.05,
+  'claude-opus': 0.05,
+  'claude-fable': 0.025,
+  'gemini-flash': 0.1,
+  'gemini-pro': 0.1,
+  'gemini-hydrogen': 0.05,
+  'gemini-neon': 0.05,
+  'gemini-carbon': 0.05,
 }
 
 /** Facteur applique aux jetons d'entree relus depuis le cache du fournisseur. */
 export function cacheReadFactor(modelId: string): number {
-  const provider = MODELS[modelId as ModelId]?.provider ?? ''
-  return CACHE_READ_DISCOUNT[provider] ?? 1
+  return CACHE_READ_DISCOUNT[modelId as ModelId] ?? 1
 }
 
 /**
@@ -696,8 +719,9 @@ export function computeCreditsConsumed(
   const propre = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
   const entree = propre(inputTokens)
   const cached = Math.min(propre(cachedInputTokens), entree)
-  const weighted = entree - cached + cached * cacheReadFactor(modelId) + propre(outputTokens)
-  return Math.ceil(weighted * getCreditMultiplier(modelId) * facteurLong(modelId, entree))
+  const lu = (entree - cached + cached * cacheReadFactor(modelId)) * facteurLong(modelId, entree)
+  const ecrit = propre(outputTokens) * facteurLong(modelId, entree, 'sortie')
+  return Math.ceil((lu + ecrit) * getCreditMultiplier(modelId))
 }
 
 // Limite mensuelle du plan. `userCreatedAt` n'est plus utilisé pour un bonus
@@ -707,70 +731,6 @@ export function getEffectiveTokenLimit(planId: PlanId, userCreatedAt?: string): 
   // Un identifiant inconnu (offre retiree, faute en base) faisait planter
   // toute la requete de chat : « reading 'tokensPerMonth' » dans Sentry.
   return (PLANS[planId] ?? PLANS.free).tokensPerMonth
-}
-
-/**
- * Un message multimodal (image jointe) a un `content` en tableau de parts
- * ({type: "text"|"image_url", ...}), pas une chaîne - .trim() dessus levait
- * une TypeError et faisait planter tout /chat/completions en 500 dès qu'une
- * image était envoyée. On n'en extrait que le texte.
- */
-function extractText(content: unknown): string {
-  if (typeof content === 'string') return content
-  if (Array.isArray(content)) {
-    return content
-      .filter((p: any) => p?.type === 'text' && typeof p.text === 'string')
-      .map((p: any) => p.text)
-      .join(' ')
-  }
-  return ''
-}
-
-/**
- * La DEMANDE en cours : le dernier message de l'utilisateur.
- *
- * On prenait le dernier message non vide, quel qu'il soit. Dans une boucle
- * d'agent, c'est une sortie d'outil — un fichier lu, la sortie d'une
- * commande. La complexite etait donc recalculee a chaque etape sur du
- * contenu de fichier : un mot comme « architecture » dans un commentaire
- * suffisait a passer sur un modele plus cher, et le modele changeait d'une
- * etape a l'autre du meme tour. Chaque changement perd le cache du
- * fournisseur, qui fait payer le contexte deja vu a 2 % de son prix : tout
- * l'historique etait alors refacture plein tarif.
- *
- * Juger sur la demande garde UN modele pour tout le tour. Sans message
- * utilisateur (appel direct a l'API), on retombe sur l'ancien comportement.
- */
-/**
- * Messages que l'extension ou la CLI ajoutent d'elles-memes au nom de
- * l'utilisateur : la verification avant de finir, la reprise apres un
- * resume. Ce ne sont pas des demandes. Les juger faisait monter la note en
- * pleine tache — la consigne de verification parle de « performance » — et
- * le serveur changeait de modele au milieu du travail.
- */
-const MESSAGE_AUTOMATIQUE =
-  /^\s*(\[Automatic check before finishing|Continue the task from where you left off)/
-
-function getLastMessage(messages: ComplexMessage[]): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]?.role !== 'user') continue
-    const content = extractText(messages[i]?.content)
-    if (MESSAGE_AUTOMATIQUE.test(content)) continue
-    if (content.trim().length > 0) return content
-  }
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const content = extractText(messages[i]?.content)
-    if (content.trim().length > 0) return content
-  }
-  return ''
-}
-
-function sansAccents(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-}
-
-function isGreeting(text: string): boolean {
-  return GREETING_PATTERNS.test(text.trim())
 }
 
 function hasCode(text: string): boolean {
@@ -798,23 +758,6 @@ function estimateOutputLength(messages: ComplexMessage[]): number {
 }
 
 /**
- * Ne garde que l'instruction de l'utilisateur, sans le contexte qu'on y a
- * injecte : blocs de code, contenus de fichiers et citations.
- *
- * C'est la cle du calcul. En mode agent, chaque message embarque des
- * fichiers entiers — mesurer sa longueur brute revient a mesurer la taille
- * du projet, pas la difficulte de la demande.
- */
-function instructionOnly(text: string): string {
-  return text
-    .replace(/```[\s\S]*?```/g, ' ')        // blocs de code
-    .replace(/^\s*>.*$/gm, ' ')              // citations
-    .replace(/<[^>]+>[\s\S]*?<\/[^>]+>/g, ' ') // blocs de contexte balises
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/**
  * Difficulte estimee de la demande, de 1 a 5.
  *
  * L'ancienne version notait surtout le VOLUME : un message de plus de 1000
@@ -827,21 +770,20 @@ function instructionOnly(text: string): string {
  * On juge maintenant l'instruction seule, et surtout ce qu'elle demande.
  */
 export function analyzeComplexity(messages: ComplexMessage[]): number {
-  const raw = getLastMessage(messages)
+  // La derniere VRAIE demande : « ok continue » garde le modele de la tache.
+  const { texte, precisions, tours } = demandeEnCours(messages)
+  return Math.max(noterDemande(texte, tours), ...precisions.map((p) => noterDemande(p, tours)))
+}
+
+function noterDemande(raw: string, tours: number): number {
   // Les motifs sont ecrits sans accents (« reecri », « securis »). Un
   // utilisateur francais tape « réécris » : sans cette normalisation, la
   // moitie des verbes de conception ne se reconnaissaient jamais.
   const ask = sansAccents(instructionOnly(raw))
-  // Les tours de l'UTILISATEUR, pas tous les messages. En mode agent, chaque
-  // appel d'outil ajoute deux messages : la note montait au milieu d'une
-  // tache et le serveur changeait de modele en plein travail.
-  const tours = messages.filter(
-    (m) => m?.role === 'user' && extractText(m.content).trim().length > 0,
-  ).length
 
   // Une salutation ou un remerciement n'a pas besoin d'un gros modele,
   // meme en fin de longue conversation.
-  if (isGreeting(ask) && ask.length < 80) return 1
+  if (estPolitesse(raw)) return 1
 
   // L'echelle est calee sur les capacites declarees des modeles :
   //   1-3 : retouche, question, tache de codage ordinaire   -> modeles rapides

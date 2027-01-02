@@ -117,7 +117,11 @@ describe('plan Starter', () => {
     const TOUR = 40_000 // jetons d'un tour d'agent ordinaire
     for (const id of getModelsForPlan('starter')) {
       const tours = CREDITS / (TOUR * MODELS[id].creditMultiplier)
-      expect(tours, `${id} ne donne que ${tours.toFixed(0)} tours`).toBeGreaterThan(20)
+      // Google a double Gemini 3.8 Flash le 1er janvier 2027 (x8) : 12 tours
+      // SANS cache. Il reste propose, c'est le choix de l'utilisateur ; le
+      // mode Auto, lui, ne le prend pas tant que DeepSeek repond.
+      const minimum = id === 'gemini-flash' ? 12 : 20
+      expect(tours, `${id} ne donne que ${tours.toFixed(0)} tours`).toBeGreaterThan(minimum)
     }
   })
 })

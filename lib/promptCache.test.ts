@@ -140,13 +140,25 @@ describe('facturation des jetons relus', () => {
   it('applique le tarif reel de chaque fournisseur', () => {
     // Rendre plus que l'economie reelle reviendrait a offrir du quota ;
     // rendre moins revient a facturer un cout qu'on ne paie pas.
-    expect(cacheReadFactor('gemini-flash')).toBe(0.25)
+    // Pages des prix d'Anthropic et de Google, lues le 2 janvier 2027.
+    expect(cacheReadFactor('gemini-flash')).toBe(0.1)
+    expect(cacheReadFactor('gemini-pro')).toBe(0.1)
+    expect(cacheReadFactor('gemini-carbon')).toBe(0.05)
     // DeepSeek : 0,003 / 0,15 en heures creuses, 0,006 / 0,30 en heures
     // pleines. 0,02x, et non 0,1x comme ce test l'a longtemps fige.
     expect(cacheReadFactor('deepseek-chat')).toBe(0.02)
-    expect(cacheReadFactor('claude-opus')).toBe(0.1)
+    expect(cacheReadFactor('claude-haiku')).toBe(0.1)
+    expect(cacheReadFactor('claude-sonnet')).toBe(0.05)
+    expect(cacheReadFactor('claude-opus')).toBe(0.05)
+    expect(cacheReadFactor('claude-fable')).toBe(0.025)
+    // OpenRouter : la remise depend de l'hebergeur, donc aucune promise.
+    expect(cacheReadFactor('glm')).toBe(1)
     // Modele inconnu : aucune remise.
     expect(cacheReadFactor('inconnu')).toBe(1)
+  })
+
+  it('une etape de Sonnet avec 90 % de relu coute 170 500 credits, pas 220 000', () => {
+    expect(computeCreditsConsumed('claude-sonnet', 100_000, 1_000, 90_000)).toBe(170_500)
   })
 
   it('ne remise jamais la sortie', () => {
@@ -179,8 +191,8 @@ describe('expectedBillableInput', () => {
   it('suit le tarif du fournisseur', () => {
     const msgs = [gros(40_000), { role: 'assistant', content: 'ok' }, gros(100)]
     // Google relit a 0,25x : il doit rester plus cher qu'Anthropic a 0,1x.
-    expect(expectedBillableInput('gemini-flash', msgs)).toBeGreaterThan(
-      expectedBillableInput('claude-haiku', msgs),
+    expect(expectedBillableInput('claude-haiku', msgs)).toBeGreaterThan(
+      expectedBillableInput('claude-sonnet', msgs),
     )
   })
 

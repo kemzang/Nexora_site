@@ -998,7 +998,7 @@ export async function POST(req: NextRequest) {
       const head = candidatsPermis[0]
       const inputCost = computeCreditsConsumed(head.id, billableInput(head), 0) * majoration(head)
       const leftForOutput = Math.max(0, remaining - inputCost)
-      const affordableOutput = Math.floor(leftForOutput / (getCreditMultiplier(head.id) * facteurLong(head.id, taille)))
+      const affordableOutput = Math.floor(leftForOutput / (getCreditMultiplier(head.id) * facteurLong(head.id, taille, 'sortie')))
       if (affordableOutput < maxTokens) {
         // Au moins une reponse breve : on ne descend jamais sous 64 jetons,
         // sinon le modele s'arrete au milieu d'un mot et le credit est perdu

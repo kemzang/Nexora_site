@@ -34,12 +34,29 @@ describe('tarif des longues demandes (Haiku)', () => {
 
   it('ne vend jamais au-dessus du plafond, courte ou longue demande', () => {
     for (const m of Object.values(MODELS)) {
-      for (const n of [1_000, 100_000, 100_001, 900_000]) {
+      for (const n of [1_000, 100_000, 100_001, 200_000, 200_001, 900_000]) {
         const f = facteurLong(m.id, n)
-        const cout = (n * m.inputCostPer1K * f) / 1000 + (n * m.outputCostPer1K * f) / 1000
+        const fs = facteurLong(m.id, n, 'sortie')
+        const cout = (n * m.inputCostPer1K * f) / 1000 + (n * m.outputCostPer1K * fs) / 1000
         expect((cout / computeCreditsConsumed(m.id, n, n)) * 1e6, `${m.id} ${n}`).toBeLessThanOrEqual(PLAFOND + 1e-9)
       }
     }
+  })
+
+  it('Gemini 3.1 Pro : x2 en entree et x1,5 en sortie, juste apres 200 000', () => {
+    expect(computeCreditsConsumed('gemini-pro', 200_000, 1_000)).toBe(201_000 * 12)
+    expect(computeCreditsConsumed('gemini-pro', 200_001, 1_000)).toBe((400_002 + 1_500) * 12)
+    // 250 000 jetons dont 240 000 relus a 10 %, le tout x2.
+    expect(computeCreditsConsumed('gemini-pro', 250_000, 0, 240_000)).toBe(34_000 * 2 * 12)
+    // Le decompte suit le prix reel de Google : 4 $ et 18 $ le million.
+    const m = MODELS['gemini-pro']
+    expect(m.inputCostPer1K * 1000 * facteurLong('gemini-pro', 200_001)).toBeCloseTo(4)
+    expect(m.outputCostPer1K * 1000 * facteurLong('gemini-pro', 200_001, 'sortie')).toBeCloseTo(18)
+  })
+
+  it('Haiku garde le meme facteur des deux cotes', () => {
+    expect(facteurLong('claude-haiku', 100_001, 'sortie')).toBe(5)
+    expect(computeCreditsConsumed('claude-haiku', 100_001, 1_000)).toBe(101_001 * 5)
   })
 
   it('ne touche pas les autres modeles, ni un modele inconnu', () => {
