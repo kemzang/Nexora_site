@@ -23,6 +23,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   // « ./ » designe la page en cours : chacune annonce sa propre adresse.
   alternates: { canonical: "./" },
+  // Preuve de propriete pour Google Search Console. Publique, et a garder :
+  // Google la relit, et retire l'acces si elle disparait.
+  verification: { google: "B1iV4hqaUxv3BfnLKQVw2P4nunS4h1M5fan8qWci8fo" },
   // Titre et description sont repris de chaque page ; l'image vient de
   // app/opengraph-image.png.
   openGraph: { type: "website", siteName: "Nexora", locale: "en_US", url: "./" },
