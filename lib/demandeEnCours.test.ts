@@ -128,3 +128,32 @@ describe('le mode Auto garde le modele de la tache', () => {
     }
   })
 })
+
+describe('apres un resume', () => {
+  const bloc = (...t: string[]) =>
+    `Resume de la conversation.\n\nThe user's last requests before this summary, word for word, oldest first:\n<user-requests>\n${t
+      .map((x) => `<request>\n${x}\n</request>`)
+      .join('\n')}\n</user-requests>`
+  const REPRISE = u('Continue the task from where you left off, using the summary above. Do not start over.')
+
+  it.each(['system', 'assistant'])('« continue » garde le modele de la tache (%s)', (role) => {
+    const resume = { role, content: bloc("Refactor l'authentification", 'ok continue') }
+    for (const suite of [[REPRISE], [u('continue')], [REPRISE, a(), outil('ok'), u('vas-y')]]) {
+      expect(modeleAuto([resume, ...suite])).toBe(modeleAuto([REFONTE]))
+    }
+  })
+
+  it('une nouvelle demande reste jugee seule', () => {
+    const resume = { role: 'system', content: bloc("Refactor l'authentification") }
+    expect(modeleAuto([resume, u('ajoute un bouton de déconnexion')])).toBe(modeleAuto([SIMPLE]))
+  })
+
+  it('un resume sans demandes (versions avant la 2.1.15) ne change rien', () => {
+    const m = [{ role: 'assistant', content: 'Resume.' }, u('continue')]
+    expect(demandeEnCours(m)).toEqual({ texte: '', precisions: [], tours: 0 })
+  })
+
+  it('un message utilisateur qui cite les balises reste un seul message', () => {
+    expect(demandeEnCours([u(bloc('autre chose'))]).tours).toBe(1)
+  })
+})

@@ -190,7 +190,27 @@ export function estPolitesse(texte: string): boolean {
   )
 }
 
-export function demandeEnCours(messages: MessageLu[]): DemandeEnCours {
+/**
+ * Un resume remplace les anciens messages : apres lui, « continue » n'avait
+ * plus de demande derriere. L'extension et la CLI joignent donc les dernieres
+ * au resume, mot pour mot (core/util/demandesAvantResume.ts, a partir de la
+ * 2.1.15). On les relit comme les messages qu'elles etaient.
+ */
+function avecDemandesDuResume(messages: MessageLu[]): MessageLu[] {
+  return messages.flatMap((m) => {
+    if (m?.role !== 'system' && m?.role !== 'assistant') return [m]
+    const contenu = extractText(m.content)
+    // Le bloc suit toujours le resume : c'est le dernier du message.
+    const debut = contenu.lastIndexOf('\n<user-requests>\n')
+    const fin = debut === -1 ? -1 : contenu.indexOf('\n</user-requests>', debut)
+    if (fin === -1) return [m]
+    const demandes = [...contenu.slice(debut, fin).matchAll(/<request>\n([\s\S]*?)\n<\/request>/g)]
+    return [m, ...demandes.map((d) => ({ role: 'user', content: d[1] }))]
+  })
+}
+
+export function demandeEnCours(recus: MessageLu[]): DemandeEnCours {
+  const messages = avecDemandesDuResume(recus)
   const precisions: string[] = []
   let texte = ''
   let tours = 0

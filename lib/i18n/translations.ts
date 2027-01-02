@@ -218,6 +218,7 @@ const fr: Translations = {
         { label: 'Tarifs', href: '/pricing' },
         { label: 'Documentation', href: '/docs' },
         { label: 'Changelog', href: '/changelog' },
+        { label: 'Venir de Cline', href: '/cline' },
       ] },
       { title: 'Entreprise', links: [
         { label: 'Entreprises', href: '/enterprise' },
@@ -389,6 +390,7 @@ const en: Translations = {
         { label: 'Pricing', href: '/pricing' },
         { label: 'Documentation', href: '/docs' },
         { label: 'Changelog', href: '/changelog' },
+        { label: 'Coming from Cline', href: '/cline' },
       ] },
       { title: 'Company', links: [
         { label: 'Enterprise', href: '/enterprise' },
@@ -560,6 +562,7 @@ const es: Translations = {
         { label: 'Precios', href: '/pricing' },
         { label: 'Documentación', href: '/docs' },
         { label: 'Changelog', href: '/changelog' },
+        { label: 'Venir de Cline', href: '/cline' },
       ] },
       { title: 'Empresa', links: [
         { label: 'Empresas', href: '/enterprise' },
@@ -731,6 +734,7 @@ const pt: Translations = {
         { label: 'Preços', href: '/pricing' },
         { label: 'Documentação', href: '/docs' },
         { label: 'Changelog', href: '/changelog' },
+        { label: 'Vir do Cline', href: '/cline' },
       ] },
       { title: 'Empresa', links: [
         { label: 'Empresas', href: '/enterprise' },

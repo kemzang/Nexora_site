@@ -17,6 +17,8 @@ const PAGES = [
   'app/about/page.tsx',
   'app/pricing/pricing-client.tsx',
   'app/page.tsx',
+  'app/cline/page.tsx',
+  'app/cline/cline-contenu.tsx',
 ]
 
 describe('structure des titres', () => {

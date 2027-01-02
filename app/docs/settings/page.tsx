@@ -46,6 +46,11 @@ export default function SettingsPage() {
         <C>.nexora/rules/</C> apply to the project, rules in <C>~/.nexora/rules/</C> to every project. A rule can apply
         always, only to some files (with a <C>globs</C> pattern), or only when the agent asks for it.
       </P>
+      <P>
+        Nexora also reads <C>AGENTS.md</C> or <C>CLAUDE.md</C> at the root of your project and, from version 2.1.15
+        on, the rules written for Cline in <C>.clinerules/</C> and <C>.cline/rules/</C>, with their <C>paths</C>{' '}
+        filters. There is nothing to convert.
+      </P>
 
       <H2 id="memories">Memories</H2>
       <P>

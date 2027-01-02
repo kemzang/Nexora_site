@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getModelsForPlan, MODELS, PLANS, type ModelId, type PlanId } from './models'
 
@@ -22,8 +24,6 @@ const PLAN_IDS: PlanId[] = ['free', 'starter', 'pro', 'business', 'enterprise']
 
 /** L'ordre d'affichage declare dans la route, relu depuis la source. */
 function ordreDeLaRoute(): Record<string, string[]> {
-  const { readFileSync } = require('node:fs') as typeof import('node:fs')
-  const { join } = require('node:path') as typeof import('node:path')
   const src = readFileSync(
     join(__dirname, '..', 'app/api/proxy/ide/list-assistants/route.ts'),
     'utf8',

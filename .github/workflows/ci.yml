@@ -100,7 +100,9 @@ jobs:
         run: npm ci
 
       - name: Run unit tests
-        run: npx tsx tests/unit/models.test.ts
+        # `npm test` d'abord : sans lui, les 900 tests du depot ne tournaient
+        # que sur la machine de qui pensait a les lancer.
+        run: npm test && npx tsx tests/unit/models.test.ts
 
   # ── Integration tests ─────────────────────────────────────────────
   integration:
