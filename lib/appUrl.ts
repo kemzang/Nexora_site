@@ -14,7 +14,7 @@
  * À changer ici lors du passage au domaine definitif — comme
  * `DEFAULT_SITE_URL` cote extensions (core/nexora/urls.ts et NexoraUrls.kt).
  */
-const PRODUCTION_URL = 'https://nexoracoding.com'
+export const PRODUCTION_URL = 'https://nexoracoding.com'
 
 /**
  * Adresse du site, sans barre oblique finale.

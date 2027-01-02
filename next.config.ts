@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
+import { PAGES_PRIVEES } from "./lib/referencement";
 
 const nextConfig: NextConfig = {
   async redirects() {
@@ -47,6 +48,10 @@ const nextConfig: NextConfig = {
     // s'affiche — vecu avec le fix uriScheme=jetbrains, servi perime malgre
     // "force-dynamic" (qui n'empeche pas le cache HTTP en aval).
     return [
+      ...PAGES_PRIVEES.map((page) => ({
+        source: `${page}/:path*`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      })),
       {
         source: "/auth/:path*",
         headers: [

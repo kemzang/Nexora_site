@@ -13,6 +13,7 @@ import { PricingSection, type PricingPlanView } from '@/components/patterns/pric
 import { HeroShowcase } from '@/components/patterns/hero-showcase'
 import { Marquee } from '@/components/patterns/marquee'
 import { Reveal } from '@/components/ui/reveal'
+import { FicheProduit } from '@/components/patterns/fiche-produit'
 import { SiteHeader } from '@/components/patterns/site-header'
 import { SiteFooter } from '@/components/patterns/site-footer'
 import { modelesServis, PLANS, type PlanId } from '@/lib/models'
@@ -118,6 +119,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
 
+      <FicheProduit />
       <SiteHeader />
 
       {/* Heros : une promesse a gauche, le produit en action a droite.

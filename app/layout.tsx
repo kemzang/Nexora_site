@@ -5,6 +5,7 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { ToastProvider } from "@/components/ui/toast";
 import { I18nProvider } from "@/lib/i18n/context";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE } from "@/lib/referencement";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,6 +20,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
+  // « ./ » designe la page en cours : chacune annonce sa propre adresse.
+  alternates: { canonical: "./" },
+  // Titre et description sont repris de chaque page ; l'image vient de
+  // app/opengraph-image.png.
+  openGraph: { type: "website", siteName: "Nexora", locale: "en_US", url: "./" },
   title: "Nexora — AI coding assistant for VS Code, JetBrains and your terminal",
   description: "Claude, Gemini and DeepSeek in VS Code, JetBrains and the command line. One subscription, no API key to paste.",
   keywords: ["AI", "VS Code", "JetBrains", "CLI", "extension", "Claude", "Gemini", "DeepSeek", "code completion", "developer tools"],

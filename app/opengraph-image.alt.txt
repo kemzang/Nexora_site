@@ -1,0 +1,1 @@
+Nexora: the AI coding assistant with the models included, for VS Code, JetBrains and the terminal
